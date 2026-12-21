@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <meta name="description" content="NEXCHAT — private, real-time conversations.">
+  <link rel="icon" href="data:,">
+  <script>
+    // Firebase web app configuration: paste the values from Firebase project settings.
+    window.NEXCHAT_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      appId: ""
+    };
+  </script>
+  <title>NEXCHAT — Private conversations</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090909;
+      --panel: #10100f;
+      --panel-2: #151513;
+      --line: rgba(201, 162, 75, .2);
+      --gold: #c9a24b;
+      --gold-bright: #e6c878;
+      --text: #f0eee8;
+      --muted: #9b988f;
+      --danger: #e68e83;
+      --green: #70ce8a;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      font-family: Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 0; min-height: 100vh; overflow-x: hidden; background: radial-gradient(ellipse at 50% -30%, #272114 0, var(--bg) 46rem); }
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+    button:disabled { opacity: .48; cursor: not-allowed; }
+    .hidden { display: none !important; }
+    .boot { min-height: 100vh; display: grid; place-items: center; padding: 24px; color: var(--gold-bright); letter-spacing: .16em; }
+    .brand { margin: 0; color: var(--gold-bright); font: 600 42px/1 "Cormorant Garamond", serif; letter-spacing: .1em; }
+    .eyebrow { color: var(--muted); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
+    .auth-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px 18px calc(24px + var(--safe-bottom)); }
+    .auth-card { width: min(100%, 430px); padding: 34px 28px 24px; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(145deg, rgba(24,22,18,.97), rgba(13,13,12,.98)); box-shadow: 0 24px 80px #0009; }
+    .auth-card .brand { margin-bottom: 8px; text-align: center; }
+    .auth-intro { margin: 0 0 27px; color: var(--muted); text-align: center; font-size: 13px; }
+    .field { display: grid; gap: 8px; margin: 0 0 17px; }
+    .field label { color: #d7d2c5; font-size: 12px; }
+    input, textarea { width: 100%; color: var(--text); background: #0c0c0b; border: 1px solid #373329; border-radius: 10px; padding: 13px 14px; }
+    input::placeholder, textarea::placeholder { color: #716e67; }
+    .check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 15px; color: var(--muted); font-size: 12px; }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--gold); }
+    .gold-button, .quiet-button, .danger-button, .icon-button {
+      min-height: 44px; border-radius: 10px; cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease;
+    }
+    .gold-button { width: 100%; border: 1px solid var(--gold); background: linear-gradient(110deg, #b88d39, var(--gold-bright)); color: #16130d; font-weight: 700; }
+    .gold-button:hover { filter: brightness(1.08); }
+    .quiet-button { border: 1px solid var(--line); background: #141310; padding: 0 14px; color: #e5dfd1; }
+    .danger-button { border: 1px solid rgba(230,142,131,.5); background: #281714; padding: 0 13px; color: #ffc0b7; }
+    .icon-button { min-width: 44px; border: 1px solid var(--line); background: #12110f; padding: 0 12px; color: var(--gold-bright); }
+    .icon-button:hover, .quiet-button:hover { background: #201c13; border-color: #8c7139; }
+    .status-line { min-height: 20px; margin: 13px 0 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .status-line.error { color: var(--danger); }
+    .status-line.success { color: var(--green); }
+    .made-by { margin: 22px 0 0; color: #827e73; text-align: center; font-size: 11px; }
+    .app-screen { height: var(--app-height, 100dvh); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; min-height: 70px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); background: rgba(10,10,9,.94); }
+    .topbar .brand { font-size: 33px; white-space: nowrap; }
+    .active-count { margin-left: auto; color: #d8d1c1; font-size: 12px; white-space: nowrap; }
+    .active-count strong { color: var(--green); }
+    .profile-shortcut { display: flex; align-items: center; gap: 10px; min-height: 44px; border: 0; background: none; cursor: pointer; }
+    .avatar { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; overflow: hidden; border: 1px solid #8a713d; border-radius: 50%; background: #242015; color: var(--gold-bright); font: 600 16px "Cormorant Garamond", serif; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .workspace { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(270px, 360px) minmax(0, 1fr); }
+    .sidebar { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: #0c0c0b; }
+    .search-row { display: flex; gap: 10px; align-items: center; padding: 15px; border-bottom: 1px solid #28251d; }
+    .search-row input { min-width: 0; }
+    .search-row .avatar { cursor: pointer; }
+    .chat-list { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+    .list-state { padding: 22px 17px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .chat-item { width: 100%; min-height: 76px; display: flex; align-items: center; gap: 12px; padding: 12px 15px; text-align: left; border: 0; border-bottom: 1px solid #201f1b; background: transparent; cursor: pointer; }
+    .chat-item:hover, .chat-item.selected { background: linear-gradient(90deg, #211c12, #12110f); }
+    .chat-item .avatar { width: 46px; height: 46px; flex-basis: 46px; }
+    .chat-summary { min-width: 0; flex: 1; }
+    .chat-title, .chat-subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-title { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
+    .chat-subtitle { margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .tick { color: #63a9ff; font-size: 14px; font-weight: 700; }
+    .presence-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #5a5a54; }
+    .presence-dot.online { background: var(--green); box-shadow: 0 0 7px #70ce8a88; }
+    .main-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 40%, #15130e 0, #0b0b0a 70%); }
+    .empty-chat { flex: 1; display: grid; place-items: center; padding: 30px; text-align: center; color: var(--muted); }
+    .empty-chat strong { display: block; margin-bottom: 8px; color: var(--gold-bright); font: 600 30px "Cormorant Garamond", serif; letter-spacing: .06em; }
+    .chat-header { flex: 0 0 auto; display: flex; align-items: center; gap: 11px; min-height: 70px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+    .peer-info { min-width: 0; flex: 1; }
+    .peer-name { display: flex; align-items: center; gap: 5px; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .peer-status { margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .header-actions { display: flex; gap: 7px; }
+    .header-actions button { min-width: 44px; padding: 0 9px; font-size: 11px; }
+    .chat-notice, .call-notice { flex: 0 0 auto; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #17140e; color: #e8d9b4; font-size: 12px; line-height: 1.5; }
+    .chat-notice.blocked { color: #ffc0b7; background: #201311; border-color: #59332d; }
+    .call-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+    .call-notice .call-copy { flex: 1; min-width: 160px; }
+    .call-notice button { min-height: 44px; }
+    .call-media { display: flex; gap: 8px; padding: 8px 12px; }
+    .call-media video { width: min(48%, 260px); max-height: 170px; background: #000; border: 1px solid var(--line); border-radius: 9px; object-fit: cover; }
+    .messages { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 16px clamp(12px, 4vw, 36px); }
+    .message { width: fit-content; max-width: min(82%, 620px); padding: 10px 12px; border: 1px solid #39352b; border-radius: 13px 13px 13px 4px; background: #191816; overflow-wrap: anywhere; }
+    .message.mine { align-self: flex-end; border-color: #66542f; border-radius: 13px 13px 4px 13px; background: linear-gradient(135deg, #282114, #1d1a13); }
+    .message-content { font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
+    .message-content a { color: #9bc8ff; text-decoration: underline; }
+    .message img { display: block; max-width: min(100%, 400px); max-height: 400px; margin-top: 8px; border-radius: 8px; }
+    .message audio { display: block; width: min(100%, 330px); min-width: 230px; margin-top: 8px; }
+    .message-meta { display: flex; align-items: center; gap: 10px; margin-top: 7px; color: #8e897e; font-size: 10px; }
+    .delete-message { min-height: 30px; padding: 0 5px; border: 0; color: #c49a8e; background: none; cursor: pointer; }
+    .composer { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 7px; padding: 10px 12px calc(10px + var(--safe-bottom)); border-top: 1px solid var(--line); background: #0c0c0b; }
+    .composer textarea { min-width: 0; min-height: 46px; max-height: 130px; flex: 1; resize: vertical; padding: 12px; }
+    .compose-tools { display: flex; gap: 6px; }
+    .compose-tools button { min-width: 44px; padding: 0 8px; }
+    .recording { color: #ffaaa0 !important; border-color: #b34e43 !important; }
+    .screen-footer { flex: 0 0 auto; padding: 7px 12px calc(7px + var(--safe-bottom)); color: #68665e; text-align: center; font-size: 10px; }
+    .profile-page { min-height: 0; flex: 1; overflow-y: auto; padding: 24px 16px calc(30px + var(--safe-bottom)); }
+    .profile-content { width: min(100%, 520px); margin: 0 auto; }
+    .profile-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .profile-heading .avatar { width: 60px; height: 60px; flex-basis: 60px; font-size: 22px; }
+    .profile-tick { margin-left: 6px; color: #63a9ff; font-weight: 700; }
+    .profile-card { margin: 12px 0; padding: 17px; border: 1px solid var(--line); border-radius: 14px; background: #11110f; }
+    .profile-card h2 { margin: 0 0 14px; color: var(--gold-bright); font: 600 24px "Cormorant Garamond", serif; }
+    .profile-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .profile-actions button { min-width: 120px; }
+    .file-label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; color: #e5dfd1; background: #141310; cursor: pointer; font-size: 12px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 760px) {
+      .topbar { min-height: 62px; gap: 8px; }
+      .topbar .brand { font-size: 30px; }
+      .profile-label { display: none; }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { display: flex; border-right: 0; }
+      .main-panel { display: none; }
+      .workspace.chat-open .sidebar { display: none; }
+      .workspace.chat-open .main-panel { display: flex; }
+      .chat-header { gap: 8px; padding: 8px; }
+      .header-actions { gap: 4px; }
+      .header-actions button { min-width: 42px; padding: 0 6px; }
+      .chat-header .back-button { display: inline-flex !important; }
+      .composer { padding-left: 7px; padding-right: 7px; gap: 5px; }
+      .compose-tools { gap: 3px; }
+      .compose-tools button { min-width: 42px; padding: 0 5px; }
+      .message { max-width: 90%; }
+      .active-count { font-size: 10px; }
+      .search-row { padding: 10px; }
+    }
+    @media (min-width: 761px) { .back-button { display: none !important; } }
+    @media (max-width: 390px) {
+      .topbar .brand { font-size: 26px; }
+      .active-count { max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
+      .auth-card { padding: 29px 20px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="boot" class="boot" role="status">NEXCHAT</div>
+
+  <main id="authScreen" class="auth-screen hidden">
+    <section class="auth-card" aria-labelledby="authTitle">
+      <h1 id="authTitle" class="brand">NEXCHAT</h1>
+      <p class="auth-intro">Private conversations, thoughtfully connected.</p>
+      <form id="authForm" novalidate>
+        <div class="field">
+          <label for="phoneInput">10-digit mobile number</label>
+          <input id="phoneInput" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
+        </div>
+        <div id="nameField" class="field hidden">
+          <label for="nameInput">Your name</label>
+          <input id="nameInput" name="name" type="text" maxlength="40" autocomplete="name" placeholder="Name shown to your contacts">
+        </div>
+        <div class="field">
+          <label for="passwordInput">Password</label>
+          <input id="passwordInput" name="password" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters" required>
+        </div>
+        <label class="check-row" for="showPassword">
+          <input id="showPassword" type="checkbox">
+          Show password
+        </label>
+        <button id="authSubmit" class="gold-button" type="submit">Log in</button>
+        <button id="accountModeButton" class="quiet-button" style="width:100%;margin-top:9px" type="button">Create account</button>
+      </form>
+      <p id="authStatus" class="status-line" role="status" aria-live="polite"></p>
+      <p class="made-by">Made by Prashant</p>
+    </section>
+  </main>
+
+  <main id="appScreen" class="app-screen hidden">
+    <header class="topbar">
+      <h1 class="brand">NEXCHAT</h1>
+      <div id="activeCount" class="active-count" aria-live="polite"><strong>0 active</strong></div>
+      <button id="topProfile" class="profile-shortcut" type="button" aria-label="Open profile">
+        <span id="topAvatar" class="avatar">N</span><span class="profile-label">Profile</span>
+      </button>
+    </header>
+    <div id="callNotice" class="call-notice hidden" role="status"></div>
+    <div class="workspace" id="workspace">
+      <aside class="sidebar" aria-label="Chats">
+        <div class="search-row">
+          <form id="searchForm" style="flex:1;min-width:0" novalidate>
+            <label class="visually-hidden" for="searchInput">Start a chat with a 10-digit number</label>
+            <input id="searchInput" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="Start chat: 10-digit number" required>
+          </form>
+          <button id="sideProfile" class="avatar" type="button" aria-label="Open profile">N</button>
+        </div>
+        <div id="chatList" class="chat-list" aria-live="polite"><div class="list-state">Loading your chats…</div></div>
+      </aside>
+      <section id="mainPanel" class="main-panel" aria-label="Conversation">
+        <div id="emptyChat" class="empty-chat"><div><strong>NEXCHAT</strong>Select a conversation or enter any 10-digit number to start one.</div></div>
+        <div id="chatView" class="hidden" style="min-height:0;flex:1;display:flex;flex-direction:column">
+          <header class="chat-header">
+            <button id="backButton" class="quiet-button back-button" type="button" aria-label="Back to chats">Back</button>
+            <span id="chatAvatar" class="avatar">N</span>
+            <div class="peer-info"><div id="peerName" class="peer-name"></div><div id="peerStatus" class="peer-status"></div></div>
+            <div class="header-actions">
+              <button id="voiceCall" class="icon-button" type="button" aria-label="Start audio call">Audio</button>
+              <button id="videoCall" class="icon-button" type="button" aria-label="Start video call">Video</button>
+              <button id="blockButton" class="quiet-button" type="button">Block</button>
+              <button id="deleteChat" class="danger-button" type="button">Delete</button>
+            </div>
+          </header>
+          <div id="chatNotice" class="chat-notice hidden"></div>
+          <div id="callMedia" class="call-media hidden">
+            <video id="remoteVideo" autoplay playsinline></video>
+            <video id="localVideo" autoplay playsinline muted></video>
+          </div>
+          <div id="messages" class="messages" aria-live="polite"><div class="list-state">Loading messages…</div></div>
+          <form id="composer" class="composer">
+            <div class="compose-tools">
+              <button id="photoButton" class="icon-button" type="button" aria-label="Attach photo">Photo</button>
+              <button id="audioButton" class="icon-button" type="button" aria-label="Record audio">Audio</button>
+            </div>
+            <input id="photoInput" class="visually-hidden" type="file" accept="image/*">
+            <textarea id="messageInput" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
+            <button id="sendButton" class="gold-button" style="width:auto;min-width:64px;padding:0 12px" type="submit">Send</button>
+          </form>
+        </div>
+        <section id="profilePage" class="profile-page hidden" aria-label="Profile settings">
+          <div class="profile-content">
+            <div class="profile-heading"><span id="profileAvatar" class="avatar">N</span><div><div class="eyebrow">Your account</div><div id="profilePhone" style="margin-top:5px"></div></div></div>
+            <div id="profileStatus" class="status-line" role="status" aria-live="polite"></div>
+            <section class="profile-card">
+              <h2>Personal details</h2>
+              <div class="field"><label for="profileName">Display name</label><input id="profileName" maxlength="40" autocomplete="name"></div>
+              <div class="profile-actions">
+                <button id="saveProfile" class="gold-button" style="width:auto;padding:0 16px" type="button">Save name</button>
+                <label class="file-label" for="profilePhoto">Change photo</label>
+                <input id="profilePhoto" class="visually-hidden" type="file" accept="image/*">
+              </div>
+            </section>
+            <section class="profile-card">
+              <h2>Change password</h2>
+              <div class="field"><label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="newPassword">New password (at least 6 characters)</label><input id="newPassword" type="password" minlength="6" autocomplete="new-password"></div>
+              <button id="changePassword" class="quiet-button" type="button">Update password</button>
+            </section>
+            <section id="adminSection" class="profile-card hidden">
+              <h2>Verified accounts</h2>
+              <div class="field"><label for="verifiedNumber">10-digit mobile number</label><input id="verifiedNumber" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}"></div>
+              <div class="profile-actions"><button id="grantTick" class="quiet-button" type="button">Give blue tick</button><button id="removeTick" class="quiet-button" type="button">Remove blue tick</button></div>
+            </section>
+            <section class="profile-card">
+              <div class="profile-actions"><button id="logoutButton" class="danger-button" type="button">Log out / Switch account</button><button id="returnChats" class="quiet-button" type="button">Back to chats</button></div>
+            </section>
+            <p class="made-by">Made by Prashant</p>
+          </div>
+        </section>
+      </section>
+    </div>
+    <footer class="screen-footer">Made by Prashant</footer>
+  </main>
+
+  <script type="module">
+    const firebaseConfig = window.NEXCHAT_FIREBASE_CONFIG;
+
+    const ADMIN_PHONE = "8797351159";
+    const app = document.getElementById("appScreen");
+    const authScreen = document.getElementById("authScreen");
+    const boot = document.getElementById("boot");
+    const $ = (id) => document.getElementById(id);
+    const firebaseReady = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId);
+    let auth;
+    let db;
+    let initializeApp;
+    let browserLocalPersistence;
+    let createUserWithEmailAndPassword;
+    let getAuth;
+    let onAuthStateChanged;
+    let reauthenticateWithCredential;
+    let setPersistence;
+    let signInWithEmailAndPassword;
+    let signOut;
+    let EmailAuthProvider;
+    let updatePassword;
+    let addDoc;
+    let arrayRemove;
+    let arrayUnion;
+    let collection;
+    let deleteDoc;
+    let doc;
+    let getDoc;
+    let getDocs;
+    let getFirestore;
+    let onSnapshot;
+    let orderBy;
+    let query;
+    let serverTimestamp;
+    let setDoc;
+    let updateDoc;
+    let where;
+    let writeBatch;
+    let currentUser = null;
+    let myPhone = "";
+    let myProfile = {};
+    let peerProfile = {};
+    let selectedChat = "";
+    let selectedPeer = "";
+    let newAccountMode = false;
+    let isVerified = false;
+    let deleteArmed = false;
+    let deleteTimer;
+    let heartbeat;
+    let chatsUnsub;
+    let messagesUnsub;
+    let ownProfileUnsub;
+    let peerProfileUnsub;
+    let activeUnsub;
+    let activeProfiles = [];
+    let presenceTimer;
+    let verifiedUnsub;
+    let incomingUnsub;
+    let callDocUnsub;
+    let candidateUnsub;
+    let peerConnection;
+    let localStream;
+    let activeCallId = "";
+    let incomingCall = null;
+    let acceptingCall = false;
+    let remoteReady = false;
+    let candidateQueue = [];
+    let mediaRecorder;
+    let recordedChunks = [];
+    let recordingStream;
+    let profileListeners = new Map();
+    let chatCache = new Map();
+    let profileView = false;
+
+    function setStatus(element, text, type = "") {
+      element.textContent = text;
+      element.classList.remove("error", "success");
+      if (type) element.classList.add(type);
+    }
+    function showAuth(message = "", type = "") {
+      boot.classList.add("hidden");
+      app.classList.add("hidden");
+      authScreen.classList.remove("hidden");
+      if (message) setStatus($("authStatus"), message, type);
+    }
+    function showApp() {
+      boot.classList.add("hidden");
+      authScreen.classList.add("hidden");
+      app.classList.remove("hidden");
+    }
+    function userEmail(phone) { return `${phone}@chatly.app`; }
+    function validPhone(phone) { return /^\d{10}$/.test(phone); }
+    function cleanName(value) { return value.trim().replace(/\s+/g, " ").slice(0, 40); }
+    function chatIdFor(first, second) { return [first, second].sort().join("_"); }
+    function errorText(error, fallback = "Something went wrong. Please try again.") {
+      const code = error?.code || "";
+      if (code === "permission-denied") return "This action is not allowed. The other person may have blocked you.";
+      if (code === "unavailable" || code === "network-request-failed") return "Connection unavailable. Check your internet connection and try again.";
+      if (code === "auth/too-many-requests") return "Too many attempts. Please wait a while and try again.";
+      if (code === "auth/weak-password") return "Use a password with at least 6 characters.";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password") return "Wrong password";
+      if (code === "auth/email-already-in-use") return "This number already has an account. Enter its password to log in.";
+      if (code === "auth/invalid-email") return "Enter a valid 10-digit number.";
+      if (code === "auth/network-request-failed") return "Connection unavailable. Check your internet connection and try again.";
+      if (code === "auth/requires-recent-login") return "Please log out and log in again before changing your password.";
+      return fallback;
+    }
+    function avatarMarkup(container, profile, fallback) {
+      container.replaceChildren();
+      if (profile?.photo) {
+        const image = document.createElement("img");
+        image.src = profile.photo;
+        image.alt = "";
+        container.append(image);
+      } else {
+        container.textContent = (profile?.name || fallback || "?").trim().charAt(0).toUpperCase() || "?";
+      }
+    }
+    function online(profile) {
+      const activeAt = profile?.lastActive?.toMillis?.() ?? 0;
+      return activeAt > 0 && Date.now() - activeAt < 45_000;
+    }
+    function relativeLastSeen(profile) {
+      if (online(profile)) return "Active now";
+      const activeAt = profile?.lastActive?.toMillis?.() ?? 0;
+      if (!activeAt) return "Last seen recently";
+      const minutes = Math.max(0, Math.floor((Date.now() - activeAt) / 60_000));
+      if (minutes < 1) return "Last seen just now";
+      if (minutes < 60) return `Last seen ${minutes} min ago`;
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `Last seen ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+      const days = Math.floor(hours / 24);
+      return `Last seen ${days} ${days === 1 ? "day" : "days"} ago`;
+    }
+    function isAdmin() { return myPhone === ADMIN_PHONE; }
+    function peerHasTick() { return selectedPeer === ADMIN_PHONE || isVerified; }
+    function escapedTextWithLinks(text, parent) {
+      const pattern = /https:\/\/[^\s<>"']+/gi;
+      let cursor = 0;
+      for (const match of text.matchAll(pattern)) {
+        const start = match.index ?? 0;
+        parent.append(document.createTextNode(text.slice(cursor, start)));
+        let url = match[0];
+        let trailing = "";
+        while (/[),.!?;:]$/.test(url)) {
+          trailing = url.slice(-1) + trailing;
+          url = url.slice(0, -1);
+        }
+        try {
+          const parsed = new URL(url);
+          if (parsed.protocol !== "https:") throw new Error("Unsupported link");
+          const anchor = document.createElement("a");
+          anchor.href = parsed.href;
+          anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer";
+          anchor.textContent = url;
+          parent.append(anchor, document.createTextNode(trailing));
+        } catch {
+          parent.append(document.createTextNode(match[0]));
+        }
+        cursor = start + match[0].length;
+      }
+      parent.append(document.createTextNode(text.slice(cursor)));
+    }
+    function stopListener(unsubscriber) { if (typeof unsubscriber === "function") unsubscriber(); }
+    function clearRealtimeListeners() {
+      [chatsUnsub, messagesUnsub, ownProfileUnsub, peerProfileUnsub, activeUnsub, verifiedUnsub, incomingUnsub, callDocUnsub, candidateUnsub]
+        .forEach((stop) => stopListener(stop));
+      clearInterval(presenceTimer);
+      presenceTimer = null;
+      chatsUnsub = messagesUnsub = ownProfileUnsub = peerProfileUnsub = activeUnsub = verifiedUnsub = incomingUnsub = callDocUnsub = candidateUnsub = null;
+      for (const stop of profileListeners.values()) stopListener(stop);
+      profileListeners.clear();
+    }
+    function clearCurrentView() {
+      stopListener(messagesUnsub);
+      stopListener(peerProfileUnsub);
+      messagesUnsub = peerProfileUnsub = null;
+      selectedChat = "";
+      selectedPeer = "";
+      deleteArmed = false;
+      clearTimeout(deleteTimer);
+      peerProfile = {};
+      $("workspace").classList.remove("chat-open");
+      $("chatView").classList.add("hidden");
+      $("emptyChat").classList.remove("hidden");
+      $("chatNotice").classList.add("hidden");
+      $("callMedia").classList.add("hidden");
+    }
+    function showProfilePage() {
+      profileView = true;
+      $("workspace").classList.add("chat-open");
+      $("profilePage").classList.remove("hidden");
+      $("emptyChat").classList.add("hidden");
+      $("chatView").classList.add("hidden");
+    }
+    function showChatsPage() {
+      profileView = false;
+      $("workspace").classList.remove("chat-open");
+      $("profilePage").classList.add("hidden");
+      if (selectedChat) $("chatView").classList.remove("hidden");
+      else $("emptyChat").classList.remove("hidden");
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const phone = $("phoneInput").value.trim();
+      const password = $("passwordInput").value;
+      const name = cleanName($("nameInput").value);
+      if (!validPhone(phone)) return setStatus($("authStatus"), "Enter a 10-digit mobile number.", "error");
+      if (password.length < 6) return setStatus($("authStatus"), "Password must be at least 6 characters.", "error");
+      if (newAccountMode && !name) return setStatus($("authStatus"), "Enter your name to create an account.", "error");
+      $("authSubmit").disabled = true;
+      setStatus($("authStatus"), newAccountMode ? "Creating your account…" : "Logging in…");
+      try {
+        if (newAccountMode) {
+          const credential = await createUserWithEmailAndPassword(auth, userEmail(phone), password);
+          await setDoc(doc(db, "profiles", phone), {
+            uid: credential.user.uid, phone, name, photo: "", blocked: [], lastActive: serverTimestamp()
+          });
+          setStatus($("authStatus"), "Account created. Welcome to NEXCHAT.", "success");
+          return;
+        }
+        await signInWithEmailAndPassword(auth, userEmail(phone), password);
+      } catch (error) {
+        if (newAccountMode && error.code === "auth/email-already-in-use") {
+          try {
+            await signInWithEmailAndPassword(auth, userEmail(phone), password);
+            return;
+          } catch (loginError) {
+            setStatus($("authStatus"), errorText(loginError), "error");
+            return;
+          }
+        }
+        if (error.code === "auth/user-not-found") {
+          setAccountMode(true);
+          setStatus($("authStatus"), "No account exists for this number. Add your name to create one.");
+        } else {
+          setStatus($("authStatus"), errorText(error), "error");
+        }
+      } finally {
+        $("authSubmit").disabled = false;
+      }
+    }
+    function setAccountMode(create) {
+      newAccountMode = create;
+      $("nameField").classList.toggle("hidden", !create);
+      $("nameInput").required = create;
+      $("authSubmit").textContent = create ? "Create account" : "Log in";
+      $("accountModeButton").textContent = create ? "Log in instead" : "Create account";
+      $("passwordInput").autocomplete = create ? "new-password" : "current-password";
+      if (!create) $("nameInput").value = "";
+    }
+
+    function renderList() {
+      const list = $("chatList");
+      list.replaceChildren();
+      if (!chatCache.size) {
+        const empty = document.createElement("div");
+        empty.className = "list-state";
+        empty.textContent = "No conversations yet. Enter any 10-digit number above to start a chat.";
+        list.append(empty);
+        return;
+      }
+      const entries = [...chatCache.values()].sort((a, b) => {
+        const at = a.updatedAt?.toMillis?.() ?? 0;
+        const bt = b.updatedAt?.toMillis?.() ?? 0;
+        return bt - at;
+      });
+      for (const chat of entries) {
+        const peer = chat.members.find((member) => member !== myPhone);
+        if (!peer) continue;
+        const profile = profileListeners.get(peer)?.profile || {};
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = `chat-item${selectedChat === chat.id ? " selected" : ""}`;
+        item.addEventListener("click", () => selectChat(chat.id, peer));
+        const avatar = document.createElement("span");
+        avatar.className = "avatar";
+        avatarMarkup(avatar, profile, peer);
+        const summary = document.createElement("span");
+        summary.className = "chat-summary";
+        const title = document.createElement("span");
+        title.className = "chat-title";
+        const displayName = document.createElement("span");
+        displayName.textContent = profile.name || peer;
+        title.append(displayName);
+        if (peer === ADMIN_PHONE || verifiedCache.has(peer)) {
+          const tick = document.createElement("span");
+          tick.className = "tick";
+          tick.setAttribute("aria-label", "Verified");
+          tick.textContent = "✓";
+          title.append(tick);
+        }
+        const subtitle = document.createElement("span");
+        subtitle.className = "chat-subtitle";
+        const dot = document.createElement("span");
+        dot.className = `presence-dot${online(profile) ? " online" : ""}`;
+        subtitle.append(dot, document.createTextNode(`${peer} · ${relativeLastSeen(profile)}`));
+        summary.append(title, subtitle);
+        item.append(avatar, summary);
+        list.append(item);
+      }
+    }
+    const verifiedCache = new Set([ADMIN_PHONE]);
+
+    function watchProfile(phone) {
+      if (profileListeners.has(phone)) return;
+      const state = { profile: {} };
+      state.stop = onSnapshot(doc(db, "profiles", phone), (snapshot) => {
+        state.profile = snapshot.exists() ? snapshot.data() : {};
+        profileListeners.set(phone, state);
+        if (phone === selectedPeer) {
+          peerProfile = state.profile;
+          renderHeader();
+          renderNotice();
+        }
+        renderList();
+      }, (error) => {
+        if (phone === selectedPeer) showChatError(error);
+      });
+      profileListeners.set(phone, state);
+    }
+    function listenForChats() {
+      chatsUnsub = onSnapshot(query(collection(db, "chats"), where("members", "array-contains", myPhone)), (snapshot) => {
+        const next = new Map();
+        snapshot.forEach((item) => next.set(item.id, { id: item.id, ...item.data() }));
+        chatCache = next;
+        for (const chat of chatCache.values()) {
+          const peer = chat.members.find((member) => member !== myPhone);
+          if (peer) watchProfile(peer);
+        }
+        for (const peer of profileListeners.keys()) {
+          if (![...chatCache.values()].some((chat) => chat.members.includes(peer))) {
+            stopListener(profileListeners.get(peer)?.stop);
+            profileListeners.delete(peer);
+          }
+        }
+        renderList();
+      }, (error) => {
+        $("chatList").textContent = `Unable to load chats. ${errorText(error)}`;
+      });
+    }
+    function renderHeader() {
+      const photoProfile = peerProfile || {};
+      avatarMarkup($("chatAvatar"), photoProfile, selectedPeer);
+      $("peerName").replaceChildren();
+      const name = document.createElement("span");
+      name.textContent = photoProfile.name || selectedPeer;
+      $("peerName").append(name);
+      if (peerHasTick()) {
+        const tick = document.createElement("span");
+        tick.className = "tick";
+        tick.setAttribute("aria-label", "Verified");
+        tick.textContent = "✓";
+        $("peerName").append(tick);
+      }
+      const status = document.createElement("span");
+      status.className = `presence-dot${online(photoProfile) ? " online" : ""}`;
+      $("peerStatus").replaceChildren(status, document.createTextNode(relativeLastSeen(photoProfile)));
+      const blockedByMe = Array.isArray(myProfile.blocked) && myProfile.blocked.includes(selectedPeer);
+      const blockedByPeer = Array.isArray(photoProfile.blocked) && photoProfile.blocked.includes(myPhone);
+      const blocked = blockedByMe || blockedByPeer;
+      $("blockButton").classList.toggle("hidden", selectedPeer === ADMIN_PHONE);
+      $("blockButton").textContent = blockedByMe ? "Unblock" : "Block";
+      $("voiceCall").disabled = blocked;
+      $("videoCall").disabled = blocked;
+      $("messageInput").disabled = blocked;
+      $("sendButton").disabled = blocked;
+      $("photoButton").disabled = blocked;
+      $("audioButton").disabled = blocked;
+    }
+    function renderNotice() {
+      const notice = $("chatNotice");
+      const blockedByMe = Array.isArray(myProfile.blocked) && myProfile.blocked.includes(selectedPeer);
+      const blockedByPeer = Array.isArray(peerProfile.blocked) && peerProfile.blocked.includes(myPhone);
+      if (!blockedByMe && !blockedByPeer) {
+        notice.classList.add("hidden");
+        return;
+      }
+      notice.classList.remove("hidden");
+      notice.classList.add("blocked");
+      notice.textContent = blockedByMe ? "You blocked this number. Unblock to message or call." : "This person has blocked you. Messaging and calls are unavailable.";
+    }
+    function showChatError(error) {
+      const messages = $("messages");
+      messages.replaceChildren();
+      const state = document.createElement("div");
+      state.className = "list-state";
+      state.textContent = `Unable to load this conversation. ${errorText(error)}`;
+      messages.append(state);
+    }
+    async function startChat(phone) {
+      if (!validPhone(phone)) return setStatus($("authStatus"), "Enter a 10-digit mobile number.", "error");
+      if (phone === myPhone) {
+        $("chatList").textContent = "You cannot start a chat with your own number.";
+        return;
+      }
+      const id = chatIdFor(myPhone, phone);
+      const members = [myPhone, phone].sort();
+      try {
+        const chatRef = doc(db, "chats", id);
+        const existing = await getDoc(chatRef);
+        if (!existing.exists()) {
+          try {
+            await setDoc(chatRef, { members, createdBy: myPhone, updatedAt: serverTimestamp(), lastMessage: "" });
+          } catch (writeError) {
+            const createdConcurrently = await getDoc(chatRef);
+            if (!createdConcurrently.exists()) throw writeError;
+          }
+        }
+        await selectChat(id, phone);
+      } catch (error) {
+        $("chatList").textContent = `Unable to start this chat. ${errorText(error)}`;
+      }
+    }
+    async function selectChat(id, peer) {
+      stopListener(messagesUnsub);
+      stopListener(peerProfileUnsub);
+      messagesUnsub = peerProfileUnsub = null;
+      selectedChat = id;
+      selectedPeer = peer;
+      deleteArmed = false;
+      clearTimeout(deleteTimer);
+      $("deleteChat").textContent = "Delete";
+      peerProfile = profileListeners.get(peer)?.profile || {};
+      profileView = false;
+      $("profilePage").classList.add("hidden");
+      $("emptyChat").classList.add("hidden");
+      $("chatView").classList.remove("hidden");
+      $("workspace").classList.add("chat-open");
+      $("chatNotice").classList.remove("blocked");
+      watchProfile(peer);
+      renderHeader();
+      renderNotice();
+      const messages = $("messages");
+      messages.replaceChildren();
+      const loading = document.createElement("div");
+      loading.className = "list-state";
+      loading.textContent = "Loading messages…";
+      messages.append(loading);
+      messagesUnsub = onSnapshot(query(collection(db, "chats", id, "messages"), orderBy("createdAt", "asc")), (snapshot) => {
+        renderMessages(snapshot.docs);
+      }, showChatError);
+      renderList();
+      $("messageInput").focus({ preventScroll: true });
+    }
+    function renderMessages(items) {
+      const area = $("messages");
+      const shouldScroll = area.scrollHeight - area.scrollTop - area.clientHeight < 120;
+      area.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "list-state";
+        empty.textContent = "Your conversation starts here.";
+        area.append(empty);
+        return;
+      }
+      for (const item of items) {
+        const data = item.data();
+        const mine = data.sender === myPhone;
+        const bubble = document.createElement("article");
+        bubble.className = `message${mine ? " mine" : ""}`;
+        if (data.text) {
+          const text = document.createElement("div");
+          text.className = "message-content";
+          escapedTextWithLinks(String(data.text), text);
+          bubble.append(text);
+        }
+        if (data.attachment?.type === "image" && typeof data.attachment.data === "string") {
+          const image = document.createElement("img");
+          image.src = data.attachment.data;
+          image.alt = "Shared photo";
+          image.loading = "lazy";
+          bubble.append(image);
+        } else if (data.attachment?.type === "audio" && typeof data.attachment.data === "string") {
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.preload = "metadata";
+          audio.src = data.attachment.data;
+          bubble.append(audio);
+        }
+        const meta = document.createElement("div");
+        meta.className = "message-meta";
+        const time = document.createElement("span");
+        const timeValue = data.createdAt?.toDate?.();
+        time.textContent = timeValue ? timeValue.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Sending…";
+        meta.append(time);
+        if (mine) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "delete-message";
+          remove.textContent = "Delete";
+          remove.setAttribute("aria-label", "Delete this message");
+          remove.addEventListener("click", async () => {
+            remove.disabled = true;
+            try { await deleteDoc(doc(db, "chats", selectedChat, "messages", item.id)); }
+            catch (error) { showInlineChatError(error); }
+          });
+          meta.append(remove);
+        }
+        bubble.append(meta);
+        area.append(bubble);
+      }
+      if (shouldScroll) area.scrollTop = area.scrollHeight;
+    }
+    function showInlineChatError(error) {
+      const notice = $("chatNotice");
+      notice.classList.remove("hidden");
+      notice.classList.add("blocked");
+      notice.textContent = errorText(error);
+    }
+    async function sendMessage(text = "", attachment = null) {
+      if (!selectedChat || !selectedPeer || !text.trim() && !attachment) return;
+      if (myProfile.blocked?.includes(selectedPeer) || peerProfile.blocked?.includes(myPhone)) {
+        renderNotice();
+        return;
+      }
+      $("sendButton").disabled = true;
+      try {
+        const chatRef = doc(db, "chats", selectedChat);
+        await addDoc(collection(chatRef, "messages"), {
+          sender: myPhone, text: text.trim().slice(0, 4000), ...(attachment ? { attachment } : {}), createdAt: serverTimestamp()
+        });
+        await updateDoc(chatRef, { updatedAt: serverTimestamp(), lastMessage: attachment ? (attachment.type === "image" ? "Photo" : "Audio message") : text.trim().slice(0, 120) });
+        $("messageInput").value = "";
+        $("messageInput").style.height = "";
+      } catch (error) {
+        showInlineChatError(error);
+      } finally {
+        $("sendButton").disabled = myProfile.blocked?.includes(selectedPeer) || peerProfile.blocked?.includes(myPhone);
+      }
+    }
+    async function resizeImage(file, size) {
+      const image = await createImageBitmap(file);
+      const side = Math.min(image.width, image.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("Unable to process this photo.");
+      const sx = Math.floor((image.width - side) / 2);
+      const sy = Math.floor((image.height - side) / 2);
+      context.drawImage(image, sx, sy, side, side, 0, 0, size, size);
+      image.close();
+      return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Unable to process this photo.")), "image/jpeg", .78));
+    }
+    async function compressChatPhoto(file) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("Unable to process this photo.");
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      for (const quality of [.78, .65, .52, .4]) {
+        const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Unable to compress this photo.")), "image/jpeg", quality));
+        if (blob.size < 350 * 1024) return blobToDataUrl(blob);
+      }
+      throw new Error("This photo is too large to send. Choose a smaller image.");
+    }
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Unable to read this file."));
+        reader.readAsDataURL(blob);
+      });
+    }
+    async function attachPhoto(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      try {
+        const data = await compressChatPhoto(file);
+        await sendMessage("", { type: "image", data, mimeType: "image/jpeg" });
+      } catch (error) { showInlineChatError(error); }
+      $("photoInput").value = "";
+    }
+    async function setProfilePhoto(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      setStatus($("profileStatus"), "Updating photo…");
+      try {
+        const blob = await resizeImage(file, 160);
+        if (blob.size > 160 * 1024) throw new Error("Choose a smaller photo.");
+        await updateDoc(doc(db, "profiles", myPhone), { photo: await blobToDataUrl(blob) });
+        setStatus($("profileStatus"), "Profile photo updated.", "success");
+      } catch (error) { setStatus($("profileStatus"), errorText(error, error.message), "error"); }
+      $("profilePhoto").value = "";
+    }
+    async function toggleRecording() {
+      if (mediaRecorder?.state === "recording") {
+        mediaRecorder.stop();
+        $("audioButton").textContent = "Audio";
+        $("audioButton").classList.remove("recording");
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        showInlineChatError(new Error("Audio recording is not supported by this browser."));
+        return;
+      }
+      try {
+        recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(recordingStream);
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data.size) recordedChunks.push(event.data);
+          if (recordedChunks.reduce((total, chunk) => total + chunk.size, 0) > 480 * 1024) {
+            mediaRecorder.stop();
+            showInlineChatError(new Error("Audio must be shorter than 500 KB."));
+          }
+        };
+        mediaRecorder.onstop = async () => {
+          recordingStream?.getTracks().forEach((track) => track.stop());
+          recordingStream = null;
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          if (blob.size > 480 * 1024) return;
+          try {
+            if (blob.size) await sendMessage("", { type: "audio", data: await blobToDataUrl(blob), mimeType: blob.type });
+          } catch (error) {
+            showInlineChatError(error);
+          }
+        };
+        mediaRecorder.start(1000);
+        $("audioButton").textContent = "Stop";
+        $("audioButton").classList.add("recording");
+      } catch (error) {
+        recordingStream?.getTracks().forEach((track) => track.stop());
+        recordingStream = null;
+        showInlineChatError(new Error(error.name === "NotAllowedError" ? "Microphone permission was denied. Allow microphone access and try again." : "Unable to access the microphone."));
+      }
+    }
+    async function toggleBlock() {
+      if (!selectedPeer || selectedPeer === ADMIN_PHONE) return;
+      const alreadyBlocked = myProfile.blocked?.includes(selectedPeer);
+      try {
+        await updateDoc(doc(db, "profiles", myPhone), { blocked: alreadyBlocked ? arrayRemove(selectedPeer) : arrayUnion(selectedPeer) });
+        setStatus($("profileStatus"), alreadyBlocked ? "Number unblocked." : "Number blocked.", "success");
+      } catch (error) { showInlineChatError(error); }
+    }
+    async function deleteWholeChat() {
+      if (!selectedChat) return;
+      if (!deleteArmed) {
+        deleteArmed = true;
+        $("deleteChat").textContent = "Tap again";
+        clearTimeout(deleteTimer);
+        deleteTimer = setTimeout(() => { deleteArmed = false; $("deleteChat").textContent = "Delete"; }, 4000);
+        return;
+      }
+      deleteArmed = false;
+      clearTimeout(deleteTimer);
+      $("deleteChat").disabled = true;
+      try {
+        const chatId = selectedChat;
+        const messagesSnapshot = await getDocs(collection(db, "chats", chatId, "messages"));
+        for (let offset = 0; offset < messagesSnapshot.docs.length; offset += 400) {
+          const batch = writeBatch(db);
+          messagesSnapshot.docs.slice(offset, offset + 400).forEach((message) => batch.delete(message.ref));
+          await batch.commit();
+        }
+        await deleteDoc(doc(db, "chats", chatId));
+        clearCurrentView();
+        renderList();
+      } catch (error) {
+        showInlineChatError(error);
+      } finally {
+        $("deleteChat").disabled = false;
+        $("deleteChat").textContent = "Delete";
+      }
+    }
+    function renderOwnProfile() {
+      avatarMarkup($("topAvatar"), myProfile, myPhone);
+      avatarMarkup($("sideProfile"), myProfile, myPhone);
+      avatarMarkup($("profileAvatar"), myProfile, myPhone);
+      $("profilePhone").textContent = myPhone;
+      if (isAdmin() || isVerified) {
+        const tick = document.createElement("span");
+        tick.className = "profile-tick";
+        tick.setAttribute("aria-label", "Verified");
+        tick.textContent = "✓";
+        $("profilePhone").append(tick);
+      }
+      $("profileName").value = myProfile.name || "";
+      $("adminSection").classList.toggle("hidden", !isAdmin());
+    }
+    function listenForActiveCount() {
+      activeUnsub = onSnapshot(collection(db, "profiles"), (snapshot) => {
+        activeProfiles = snapshot.docs.map((entry) => entry.data());
+        refreshPresence();
+      }, () => { $("activeCount").textContent = "Active count unavailable"; });
+      presenceTimer = setInterval(refreshPresence, 20_000);
+      verifiedUnsub = onSnapshot(collection(db, "verified"), (snapshot) => {
+        verifiedCache.clear();
+        verifiedCache.add(ADMIN_PHONE);
+        snapshot.forEach((entry) => verifiedCache.add(entry.id));
+        isVerified = verifiedCache.has(myPhone);
+        renderList();
+        if (selectedPeer) renderHeader();
+        renderOwnProfile();
+      }, () => { $("activeCount").textContent = "Verification status unavailable"; });
+    }
+    function refreshPresence() {
+      const count = activeProfiles.filter(online).length;
+      const strong = document.createElement("strong");
+      strong.textContent = `${count} active`;
+      $("activeCount").replaceChildren(strong);
+      renderList();
+      if (selectedPeer) { renderHeader(); renderNotice(); }
+    }
+    async function verifyNumber(grant) {
+      const phone = $("verifiedNumber").value.trim();
+      if (!validPhone(phone)) return setStatus($("profileStatus"), "Enter a 10-digit mobile number.", "error");
+      try {
+        const ref = doc(db, "verified", phone);
+        if (grant) await setDoc(ref, { grantedBy: myPhone, createdAt: serverTimestamp() });
+        else await deleteDoc(ref);
+        setStatus($("profileStatus"), grant ? `Blue tick granted to ${phone}.` : `Blue tick removed from ${phone}.`, "success");
+      } catch (error) { setStatus($("profileStatus"), errorText(error), "error"); }
+    }
+
+    function callError(error, action) {
+      if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") return `${action} permission was denied. Allow access in your browser and try again.`;
+      if (error?.name === "NotFoundError") return `No ${action.toLowerCase()} device was found.`;
+      return `${action} could not start. Check your device permission and try again.`;
+    }
+    function renderCallNotice() {
+      const notice = $("callNotice");
+      notice.replaceChildren();
+      if (!incomingCall && !peerConnection) {
+        notice.classList.add("hidden");
+        return;
+      }
+      notice.classList.remove("hidden");
+      const copy = document.createElement("span");
+      copy.className = "call-copy";
+      const actions = document.createElement("span");
+      if (incomingCall) {
+        copy.textContent = `Incoming ${incomingCall.kind} call from ${incomingCall.from}.`;
+        const accept = document.createElement("button");
+        accept.className = "gold-button";
+        accept.textContent = "Accept";
+        accept.disabled = Boolean(peerConnection || acceptingCall);
+        accept.addEventListener("click", acceptCall);
+        const decline = document.createElement("button");
+        decline.className = "quiet-button";
+        decline.textContent = "Decline";
+        decline.disabled = acceptingCall;
+        decline.addEventListener("click", declineCall);
+        actions.append(accept, decline);
+        if (peerConnection) {
+          const end = document.createElement("button");
+          end.className = "danger-button";
+          end.textContent = "End current call";
+          end.addEventListener("click", () => finishCall(true, true));
+          actions.append(end);
+        }
+      } else {
+        copy.textContent = "Call in progress.";
+        const end = document.createElement("button");
+        end.className = "danger-button";
+        end.textContent = "End call";
+        end.addEventListener("click", () => finishCall(true));
+        actions.append(end);
+      }
+      notice.append(copy, actions);
+    }
+    function bindRemoteVideo() {
+      $("callMedia").classList.remove("hidden");
+      $("remoteVideo").srcObject = new MediaStream();
+      $("localVideo").srcObject = localStream;
+    }
+    async function setupPeerConnection(callId, callData, caller) {
+      activeCallId = callId;
+      peerConnection = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      peerConnection.ontrack = (event) => {
+        const remote = $("remoteVideo").srcObject || new MediaStream();
+        if (!remote.getTracks().some((track) => track.id === event.track.id)) remote.addTrack(event.track);
+        $("remoteVideo").srcObject = remote;
+      };
+      peerConnection.onicecandidate = async (event) => {
+        if (!event.candidate || !activeCallId) return;
+        try {
+          await addDoc(collection(db, "calls", activeCallId, "candidates"), {
+            from: myPhone, candidate: event.candidate.toJSON(), createdAt: serverTimestamp()
+          });
+        } catch (error) { showCallError(error); }
+      };
+      peerConnection.onconnectionstatechange = () => {
+        if (peerConnection?.connectionState === "failed") showCallError(new Error("The call connection failed. Check your network and try again."));
+      };
+      candidateQueue = [];
+      remoteReady = false;
+      candidateUnsub = onSnapshot(collection(db, "calls", callId, "candidates"), (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+          const data = change.doc.data();
+          if (change.type !== "added" || data.from === myPhone || !data.candidate) return;
+          if (remoteReady) {
+            peerConnection?.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(showCallError);
+          } else candidateQueue.push(data.candidate);
+        });
+      }, showCallError);
+      if (caller) {
+        callDocUnsub = onSnapshot(doc(db, "calls", callId), async (snapshot) => {
+          if (!snapshot.exists()) return finishCall(false);
+          const data = snapshot.data();
+          if (data.status === "ended" || data.status === "declined") return finishCall(false);
+          if (data.answer && peerConnection?.signalingState === "have-local-offer") {
+            try {
+              await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+              remoteReady = true;
+              while (candidateQueue.length) await peerConnection.addIceCandidate(new RTCIceCandidate(candidateQueue.shift()));
+            } catch (error) { showCallError(error); }
+          }
+        }, showCallError);
+      } else {
+        callDocUnsub = onSnapshot(doc(db, "calls", callId), (snapshot) => {
+          if (!snapshot.exists() || ["ended", "declined"].includes(snapshot.data().status)) finishCall(false);
+        }, showCallError);
+      }
+      renderCallNotice();
+    }
+    async function startCall(kind) {
+      if (!selectedChat || !selectedPeer) return;
+      if (myProfile.blocked?.includes(selectedPeer) || peerProfile.blocked?.includes(myPhone)) return renderNotice();
+      if (peerConnection || incomingCall) {
+        return showInlineChatError(new Error("End the current call or respond to the incoming call before starting another."));
+      }
+      if (!navigator.mediaDevices?.getUserMedia) return showInlineChatError(new Error("Calls require a supported browser and a secure HTTPS connection."));
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === "video" });
+      } catch (error) {
+        return showInlineChatError(new Error(callError(error, kind === "video" ? "Camera and microphone" : "Microphone")));
+      }
+      const id = selectedChat;
+      try {
+        const ref = doc(db, "calls", id);
+        const existingCall = await getDoc(ref);
+        if (existingCall.exists()) {
+          const data = existingCall.data();
+          const createdAt = data.createdAt?.toMillis?.() ?? 0;
+          const stale = ["ended", "declined"].includes(data.status)
+            || data.status === "ringing" && createdAt > 0 && Date.now() - createdAt > 60_000;
+          if (!stale) throw new Error("A call is already active or ringing in this conversation.");
+          await removeCallDocuments(id);
+        }
+        await setDoc(ref, { from: myPhone, to: selectedPeer, kind, status: "ringing", createdAt: serverTimestamp() });
+        await setupPeerConnection(id, null, true);
+        localStream.getTracks().forEach((track) => peerConnection.addTrack(track, localStream));
+        bindRemoteVideo();
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        await updateDoc(ref, { offer: { type: offer.type, sdp: offer.sdp } });
+      } catch (error) {
+        showInlineChatError(error);
+        await finishCall(true);
+      }
+    }
+    async function acceptCall() {
+      const call = incomingCall;
+      if (!call || acceptingCall) return;
+      if (peerConnection) {
+        showCallError(new Error("End your current call before accepting another."));
+        return;
+      }
+      acceptingCall = true;
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: call.kind === "video" });
+      } catch (error) {
+        acceptingCall = false;
+        renderCallNotice();
+        showCallError(new Error(callError(error, call.kind === "video" ? "Camera and microphone" : "Microphone")));
+        return;
+      }
+      try {
+        await setupPeerConnection(call.id, call, false);
+        localStream.getTracks().forEach((track) => peerConnection.addTrack(track, localStream));
+        bindRemoteVideo();
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(call.offer));
+        remoteReady = true;
+        while (candidateQueue.length) await peerConnection.addIceCandidate(new RTCIceCandidate(candidateQueue.shift()));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        await updateDoc(doc(db, "calls", call.id), { answer: { type: answer.type, sdp: answer.sdp }, status: "accepted" });
+        acceptingCall = false;
+        incomingCall = null;
+        renderCallNotice();
+      } catch (error) {
+        acceptingCall = false;
+        showCallError(error);
+        await finishCall(true);
+      }
+    }
+    async function declineCall() {
+      if (!incomingCall) return;
+      const id = incomingCall.id;
+      incomingCall = null;
+      renderCallNotice();
+      try { await updateDoc(doc(db, "calls", id), { status: "declined" }); }
+      catch (error) { showCallError(error); }
+      setTimeout(() => removeCallDocuments(id).catch(showCallError), 800);
+    }
+    async function removeCallDocuments(id) {
+      const candidates = await getDocs(collection(db, "calls", id, "candidates"));
+      for (let index = 0; index < candidates.docs.length; index += 400) {
+        const batch = writeBatch(db);
+        candidates.docs.slice(index, index + 400).forEach((candidate) => batch.delete(candidate.ref));
+        await batch.commit();
+      }
+      await deleteDoc(doc(db, "calls", id));
+    }
+    async function finishCall(removeRemote, keepIncoming = false) {
+      const id = activeCallId;
+      const waitingCall = keepIncoming ? incomingCall : null;
+      stopListener(callDocUnsub);
+      stopListener(candidateUnsub);
+      callDocUnsub = candidateUnsub = null;
+      if (peerConnection) {
+        peerConnection.ontrack = null;
+        peerConnection.onicecandidate = null;
+        peerConnection.close();
+        peerConnection = null;
+      }
+      localStream?.getTracks().forEach((track) => track.stop());
+      localStream = null;
+      $("remoteVideo").srcObject = null;
+      $("localVideo").srcObject = null;
+      $("callMedia").classList.add("hidden");
+      incomingCall = waitingCall;
+      acceptingCall = false;
+      activeCallId = "";
+      candidateQueue = [];
+      remoteReady = false;
+      renderCallNotice();
+      if (removeRemote && id) {
+        try { await removeCallDocuments(id); }
+        catch (error) { showCallError(error); }
+      }
+    }
+    function showCallError(error) {
+      const message = error?.message || "The call could not be completed.";
+      const notice = $("callNotice");
+      if (incomingCall || peerConnection) {
+        renderCallNotice();
+        const detail = document.createElement("span");
+        detail.className = "call-copy";
+        detail.textContent = message;
+        notice.prepend(detail);
+      } else showCallNoticeError(message);
+    }
+    function listenForIncomingCalls() {
+      incomingUnsub = onSnapshot(query(collection(db, "calls"), where("to", "==", myPhone)), (snapshot) => {
+        const call = snapshot.docs.find((item) => item.data().status === "ringing" && item.data().offer && !myProfile.blocked?.includes(item.data().from));
+        if (call) {
+          incomingCall = { id: call.id, ...call.data() };
+          renderCallNotice();
+        } else if (incomingCall) {
+          incomingCall = null;
+          renderCallNotice();
+        }
+      }, showCallError);
+    }
+    function showCallNoticeError(message) {
+      const notice = $("callNotice");
+      notice.classList.remove("hidden");
+      notice.textContent = message;
+      notice.classList.add("error");
+    }
+
+    function startUserSession(user) {
+      currentUser = user;
+      const match = user.email?.match(/^(\d{10})@chatly\.app$/);
+      if (!match) {
+        signOut(auth).catch((error) => showAuth(errorText(error), "error"));
+        showAuth("This account is not a NEXCHAT phone account.", "error");
+        return;
+      }
+      myPhone = match[1];
+      chatCache = new Map();
+      myProfile = {};
+      showApp();
+      ownProfileUnsub = onSnapshot(doc(db, "profiles", myPhone), (snapshot) => {
+        if (!snapshot.exists()) {
+          setStatus($("profileStatus"), "Your profile is missing. Log out and create the account again.", "error");
+          return;
+        }
+        myProfile = snapshot.data();
+        renderOwnProfile();
+        startPresenceHeartbeat();
+        if (selectedPeer) { renderHeader(); renderNotice(); }
+      }, (error) => setStatus($("profileStatus"), errorText(error), "error"));
+      listenForChats();
+      listenForActiveCount();
+      listenForIncomingCalls();
+      renderOwnProfile();
+    }
+    async function stopUserSession() {
+      clearRealtimeListeners();
+      clearInterval(heartbeat);
+      heartbeat = null;
+      chatCache.clear();
+      currentUser = null;
+      myPhone = "";
+      myProfile = {};
+      selectedChat = "";
+      selectedPeer = "";
+      profileView = false;
+      isVerified = false;
+      verifiedCache.clear();
+      verifiedCache.add(ADMIN_PHONE);
+      clearTimeout(deleteTimer);
+      if (mediaRecorder?.state === "recording") mediaRecorder.stop();
+      recordingStream?.getTracks().forEach((track) => track.stop());
+      recordingStream = null;
+      await finishCall(true);
+      $("workspace").classList.remove("chat-open");
+      $("chatView").classList.add("hidden");
+      $("profilePage").classList.add("hidden");
+      $("emptyChat").classList.remove("hidden");
+      $("chatList").replaceChildren();
+      activeProfiles = [];
+      $("phoneInput").value = "";
+      $("passwordInput").value = "";
+      $("nameInput").value = "";
+      $("authStatus").textContent = "";
+      setAccountMode(false);
+    }
+    function startPresenceHeartbeat() {
+      if (heartbeat) return;
+      const updatePresence = () => updateDoc(doc(db, "profiles", myPhone), { lastActive: serverTimestamp() }).catch((error) => {
+        setStatus($("profileStatus"), errorText(error), "error");
+      });
+      updatePresence();
+      heartbeat = setInterval(updatePresence, 20_000);
+    }
+
+    $("authForm").addEventListener("submit", handleLogin);
+    $("showPassword").addEventListener("change", (event) => { $("passwordInput").type = event.target.checked ? "text" : "password"; });
+    $("accountModeButton").addEventListener("click", () => setAccountMode(!newAccountMode));
+    $("phoneInput").addEventListener("input", (event) => { event.target.value = event.target.value.replace(/\D/g, "").slice(0, 10); });
+    $("searchInput").addEventListener("input", (event) => { event.target.value = event.target.value.replace(/\D/g, "").slice(0, 10); });
+    $("verifiedNumber").addEventListener("input", (event) => { event.target.value = event.target.value.replace(/\D/g, "").slice(0, 10); });
+    $("searchForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const phone = $("searchInput").value.trim();
+      if (!validPhone(phone)) {
+        $("chatList").textContent = "Enter a 10-digit number.";
+        $("searchInput").focus();
+        return;
+      }
+      $("searchInput").setCustomValidity("");
+      $("searchInput").value = "";
+      await startChat(phone);
+    });
+    $("composer").addEventListener("submit", async (event) => { event.preventDefault(); await sendMessage($("messageInput").value); });
+    $("messageInput").addEventListener("input", () => {
+      const field = $("messageInput");
+      field.style.height = "auto";
+      field.style.height = `${Math.min(field.scrollHeight, 130)}px`;
+    });
+    $("photoButton").addEventListener("click", () => $("photoInput").click());
+    $("photoInput").addEventListener("change", (event) => attachPhoto(event.target.files?.[0]));
+    $("profilePhoto").addEventListener("change", (event) => setProfilePhoto(event.target.files?.[0]));
+    $("audioButton").addEventListener("click", toggleRecording);
+    $("blockButton").addEventListener("click", toggleBlock);
+    $("deleteChat").addEventListener("click", deleteWholeChat);
+    $("voiceCall").addEventListener("click", () => startCall("audio"));
+    $("videoCall").addEventListener("click", () => startCall("video"));
+    $("topProfile").addEventListener("click", showProfilePage);
+    $("sideProfile").addEventListener("click", showProfilePage);
+    $("backButton").addEventListener("click", () => { $("workspace").classList.remove("chat-open"); });
+    $("returnChats").addEventListener("click", showChatsPage);
+    $("saveProfile").addEventListener("click", async () => {
+      const name = cleanName($("profileName").value);
+      if (!name) return setStatus($("profileStatus"), "Enter a name.", "error");
+      try {
+        await updateDoc(doc(db, "profiles", myPhone), { name });
+        setStatus($("profileStatus"), "Name updated.", "success");
+      } catch (error) { setStatus($("profileStatus"), errorText(error), "error"); }
+    });
+    $("changePassword").addEventListener("click", async () => {
+      const current = $("currentPassword").value;
+      const next = $("newPassword").value;
+      if (!current) return setStatus($("profileStatus"), "Enter your current password.", "error");
+      if (next.length < 6) return setStatus($("profileStatus"), "New password must be at least 6 characters.", "error");
+      try {
+        const credential = EmailAuthProvider.credential(currentUser.email, current);
+        await reauthenticateWithCredential(currentUser, credential);
+        await updatePassword(currentUser, next);
+        $("currentPassword").value = "";
+        $("newPassword").value = "";
+        setStatus($("profileStatus"), "Password updated.", "success");
+      } catch (error) { setStatus($("profileStatus"), errorText(error), "error"); }
+    });
+    $("grantTick").addEventListener("click", () => verifyNumber(true));
+    $("removeTick").addEventListener("click", () => verifyNumber(false));
+    $("logoutButton").addEventListener("click", async () => {
+      $("logoutButton").disabled = true;
+      try { await stopUserSession(); await signOut(auth); }
+      catch (error) { setStatus($("profileStatus"), errorText(error), "error"); }
+      finally { $("logoutButton").disabled = false; }
+    });
+    $("messages").addEventListener("click", (event) => {
+      if (event.target instanceof HTMLAnchorElement) event.stopPropagation();
+    });
+
+    if (window.visualViewport) {
+      const updateHeight = () => document.documentElement.style.setProperty("--app-height", `${window.visualViewport.height}px`);
+      window.visualViewport.addEventListener("resize", updateHeight);
+      updateHeight();
+    }
+    if (!firebaseReady) {
+      showAuth("Add your Firebase web app values to the configuration object at the top of index.html.", "error");
+      $("authSubmit").disabled = true;
+      $("accountModeButton").disabled = true;
+    } else {
+      try {
+        const [appSdk, authSdk, firestoreSdk] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+        ]);
+        ({ initializeApp } = appSdk);
+        ({
+          browserLocalPersistence, createUserWithEmailAndPassword, getAuth, onAuthStateChanged,
+          reauthenticateWithCredential, setPersistence, signInWithEmailAndPassword, signOut,
+          EmailAuthProvider, updatePassword
+        } = authSdk);
+        ({
+          addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs,
+          getFirestore, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where,
+          writeBatch
+        } = firestoreSdk);
+        const firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+        await setPersistence(auth, browserLocalPersistence);
+        onAuthStateChanged(auth, (user) => {
+          if (user) startUserSession(user);
+          else {
+            stopUserSession().finally(() => showAuth());
+          }
+        }, (error) => showAuth(errorText(error), "error"));
+      } catch (error) {
+        showAuth(`Firebase could not start. ${errorText(error, error.message)}`, "error");
+      }
+    }
+  </script>
+</body>
+</html>

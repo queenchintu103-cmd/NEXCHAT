@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email.matches('^[0-9]{10}@chatly\\.app$');
+    }
+
+    function myPhone() {
+      return request.auth.token.email.split('@')[0];
+    }
+
+    function ownsPhone(phone) {
+      return signedIn() && myPhone() == phone;
+    }
+
+    function admin() {
+      return signedIn() && myPhone() == '8797351159';
+    }
+
+    function validPhone(phone) {
+      return phone is string && phone.matches('^[0-9]{10}$');
+    }
+
+    function hasProfile(phone) {
+      return exists(/databases/$(database)/documents/profiles/$(phone));
+    }
+
+    function profile(phone) {
+      return get(/databases/$(database)/documents/profiles/$(phone)).data;
+    }
+
+    function notBlocked(first, second) {
+      return (!hasProfile(first) || !profile(first).blocked.hasAny([second]))
+        && (!hasProfile(second) || !profile(second).blocked.hasAny([first]));
+    }
+
+    function validMembers(data, chatId) {
+      return data.members is list
+        && data.members.size() == 2
+        && validPhone(data.members[0])
+        && validPhone(data.members[1])
+        && data.members[0] != data.members[1]
+        && data.members[0] < data.members[1]
+        && chatId == data.members[0] + '_' + data.members[1];
+    }
+
+    function isMember(data) {
+      return signedIn()
+        && data.members is list
+        && data.members.size() == 2
+        && data.members.hasAny([myPhone()]);
+    }
+
+    function canReadChat(chatId) {
+      let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      return signedIn() && validMembers(chat, chatId) && isMember(chat);
+    }
+
+    function callParticipant(data) {
+      return signedIn() && (data.from == myPhone() || data.to == myPhone());
+    }
+
+    match /profiles/{phone} {
+      allow get, list: if signedIn();
+      allow create: if ownsPhone(phone)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.phone == phone
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string
+        && request.resource.data.photo.matches('^(|data:image/jpeg;base64,[A-Za-z0-9+/=]+)$')
+        && request.resource.data.photo.size() <= 300000
+        && request.resource.data.blocked is list
+        && request.resource.data.blocked.size() == 0
+        && request.resource.data.lastActive is timestamp
+        && request.resource.data.keys().hasOnly(['uid', 'phone', 'name', 'photo', 'blocked', 'lastActive']);
+      allow update: if ownsPhone(phone)
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.phone == resource.data.phone
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'photo', 'blocked', 'lastActive'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string
+        && request.resource.data.photo.matches('^(|data:image/jpeg;base64,[A-Za-z0-9+/=]+)$')
+        && request.resource.data.photo.size() <= 300000
+        && request.resource.data.blocked is list
+        && request.resource.data.blocked.size() <= 500
+        && !request.resource.data.blocked.hasAny(['8797351159'])
+        && request.resource.data.lastActive is timestamp;
+      allow delete: if false;
+    }
+
+    match /verified/{phone} {
+      allow get, list: if signedIn();
+      allow create, update: if admin()
+        && validPhone(phone)
+        && request.resource.data.grantedBy == myPhone()
+        && request.resource.data.createdAt is timestamp;
+      allow delete: if admin();
+    }
+
+    match /chats/{chatId} {
+      allow get, list: if signedIn() && validMembers(resource.data, chatId) && isMember(resource.data);
+      allow create: if signedIn()
+        && validMembers(request.resource.data, chatId)
+        && isMember(request.resource.data)
+        && request.resource.data.createdBy == myPhone()
+        && request.resource.data.updatedAt is timestamp
+        && notBlocked(request.resource.data.members[0], request.resource.data.members[1]);
+      allow update: if signedIn()
+        && validMembers(resource.data, chatId)
+        && isMember(resource.data)
+        && request.resource.data.members == resource.data.members
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt', 'lastMessage'])
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 120
+        && notBlocked(resource.data.members[0], resource.data.members[1]);
+      allow delete: if signedIn() && validMembers(resource.data, chatId) && isMember(resource.data);
+
+      match /messages/{messageId} {
+        function parentChat() {
+          return get(/databases/$(database)/documents/chats/$(chatId)).data;
+        }
+
+        allow get, list: if canReadChat(chatId);
+        allow create: if canReadChat(chatId)
+          && notBlocked(parentChat().members[0], parentChat().members[1])
+          && request.resource.data.sender == myPhone()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(['sender', 'text', 'attachment', 'createdAt'])
+          && (!('attachment' in request.resource.data)
+            || (request.resource.data.attachment is map
+              && request.resource.data.attachment.type in ['image', 'audio']
+              && request.resource.data.attachment.data is string
+              && request.resource.data.attachment.data.size() <= 700000
+              && ((request.resource.data.attachment.type == 'image'
+                  && request.resource.data.attachment.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+                || (request.resource.data.attachment.type == 'audio'
+                  && request.resource.data.attachment.data.matches('^data:audio/[A-Za-z0-9.+-]+(;[A-Za-z0-9=.+-]+)*;base64,[A-Za-z0-9+/=]+$')))));
+        allow update: if false;
+        allow delete: if canReadChat(chatId);
+      }
+    }
+
+    match /calls/{chatId} {
+      function allowedCallPair(data) {
+        return data.from is string && data.to is string
+          && data.from != data.to
+          && validMembers(get(/databases/$(database)/documents/chats/$(chatId)).data, chatId)
+          && get(/databases/$(database)/documents/chats/$(chatId)).data.members.hasAll([data.from, data.to])
+          && notBlocked(data.from, data.to);
+      }
+
+      allow get, list: if callParticipant(resource.data) && allowedCallPair(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.from == myPhone()
+        && validPhone(request.resource.data.to)
+        && request.resource.data.kind in ['audio', 'video']
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.createdAt is timestamp
+        && allowedCallPair(request.resource.data)
+        && request.resource.data.keys().hasOnly(['from', 'to', 'kind', 'status', 'createdAt']);
+      allow update: if callParticipant(resource.data)
+        && allowedCallPair(resource.data)
+        && request.resource.data.from == resource.data.from
+        && request.resource.data.to == resource.data.to
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer', 'answer', 'status'])
+        && (
+          (myPhone() == resource.data.from
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer'])
+            && request.resource.data.offer is map)
+          || (myPhone() == resource.data.to
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'status'])
+            && request.resource.data.answer is map
+            && request.resource.data.status == 'accepted')
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status in ['ended', 'declined'])
+        );
+      allow delete: if callParticipant(resource.data);
+
+      match /candidates/{candidateId} {
+        function callData() {
+          return get(/databases/$(database)/documents/calls/$(chatId)).data;
+        }
+
+        allow get, list: if callParticipant(callData()) && allowedCallPair(callData());
+        allow create: if callParticipant(callData())
+          && allowedCallPair(callData())
+          && request.resource.data.from == myPhone()
+          && request.resource.data.candidate is map
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(['from', 'candidate', 'createdAt']);
+        allow update: if false;
+        allow delete: if callParticipant(callData());
+      }
+    }
+  }
+}
